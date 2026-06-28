@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - run: ruff check app/ tests/
+      - run: ruff format --check app/ tests/
+
+  typecheck:
+    name: Type-check (mypy --strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -e ".[dev]"
+      - run: mypy app/ --strict
+
+  test:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: boost_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 3s
+          --health-retries 5
+
+    env:
+      APP_ENV: development
+      APP_SECRET_KEY: "ci-test-secret-key-minimum-32-chars-long"
+      DATABASE_URL: postgresql+asyncpg://postgres:testpass@localhost:5432/boost_test
+      REDIS_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/3
+      CELERY_RESULT_BACKEND: redis://localhost:6379/4
+      YANDEX_GPT_API_KEY: "ci-placeholder"
+      YANDEX_GPT_FOLDER_ID: "ci-placeholder"
+      KANDINSKY_API_KEY: "ci-placeholder"
+      KANDINSKY_SECRET_KEY: "ci-placeholder"
+      GEMINI_API_KEY: "ci-placeholder"
+      YOOKASSA_SHOP_ID: "ci-placeholder"
+      YOOKASSA_SECRET_KEY: "ci-placeholder"
+      YOOKASSA_WEBHOOK_SECRET: "ci-webhook-secret"
+      CLOUDPAYMENTS_PUBLIC_ID: "ci-placeholder"
+      CLOUDPAYMENTS_API_SECRET: "ci-cloudpayments-secret"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -e ".[dev]" aiosqlite
+      - name: Run migrations
+        run: alembic upgrade head
+      - name: Run tests
+        run: pytest tests/ -v --cov=app --cov-report=xml --cov-fail-under=80
+      - uses: codecov/codecov-action@v4
+        if: always()
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build production image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          target: production
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

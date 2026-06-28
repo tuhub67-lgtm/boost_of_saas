@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "boost-of-saas"
+version = "0.1.0"
+description = "Богатырский Подъём — AI-powered SaaS backend"
+requires-python = ">=3.12"
+dependencies = [
+    # Web framework
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+
+    # Database
+    "sqlalchemy[asyncio]>=2.0.36",
+    "alembic>=1.14.0",
+    "asyncpg>=0.30.0",
+    "pgvector>=0.3.6",
+
+    # Validation & config
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+
+    # Cache & queues
+    "redis>=5.2.0",
+    "celery[redis]>=5.4.0",
+    "kombu>=5.4.0",
+
+    # AI orchestration
+    "litellm>=1.55.0",
+    "tiktoken>=0.8.0",
+    "openai>=1.58.0",
+
+    # Payments
+    "yookassa>=3.5.0",
+    "httpx>=0.28.0",
+
+    # Observability
+    "sentry-sdk[fastapi]>=2.19.0",
+    "langfuse>=2.57.0",
+    "structlog>=24.4.0",
+
+    # Utilities
+    "tenacity>=9.0.0",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "phonenumbers>=8.13.51",
+    "python-dateutil>=2.9.0",
+    "orjson>=3.10.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.28.0",
+    "factory-boy>=3.3.1",
+    "faker>=33.1.0",
+    "ruff>=0.8.4",
+    "mypy>=1.13.0",
+    "sqlalchemy[mypy]>=2.0.36",
+    "types-python-dateutil>=2.9.0.20241206",
+    "types-passlib>=1.7.7.20240819",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "ANN", "S", "N"]
+ignore = ["ANN101", "ANN102", "S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing --cov-report=xml"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["*/migrations/*", "*/tests/*"]
